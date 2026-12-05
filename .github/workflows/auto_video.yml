@@ -1,0 +1,101 @@
+name: Auto Explainroo Video Pipeline
+
+on:
+  push:
+    paths:
+      - 'topics/*.txt'
+      - 'projects/**'
+  workflow_dispatch:
+
+concurrency:
+  group: explainroo-sequential-queue
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          pip install google-genai
+
+      - name: Cache Explainroo Kokoro & Whisper models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache
+            .explainroo
+          key: explainroo-models-v1
+
+      - name: Download voice models if not cached
+        run: node bin/explainroo.js doctor --fetch
+
+      - name: Run AI Agent to draft script.md & scenes.js from topics
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/generate_project.py
+
+      - name: Render all pending projects sequentially
+        env:
+          PUPPETEER_ARGS: "--no-sandbox --disable-setuid-sandbox"
+          CHROME_FLAGS: "--no-sandbox --disable-setuid-sandbox"
+        run: |
+          mkdir -p release_videos
+          for dir in projects/*/; do
+            [ -d "$dir" ] || continue
+            slug=$(basename "$dir")
+            if [ -f "$dir/.rendered" ]; then
+              echo "Skipping $slug (already rendered)"
+              continue
+            fi
+            echo "=== Validating $slug ==="
+            node bin/explainroo.js check "$dir"
+
+            echo "=== Rendering $slug ==="
+            node bin/explainroo.js render "$dir" --size tiktok
+
+            if [ -f "$dir/out/video.mp4" ]; then
+              cp "$dir/out/video.mp4" "release_videos/${slug}.mp4"
+              touch "$dir/.rendered"
+              rm -rf "$dir/out" "$dir/.cache"
+            else
+              echo "Render failed for $slug"
+              exit 1
+            fi
+          done
+
+      - name: Commit generated scripts & state back to GitHub
+        run: |
+          git config user.name "Explainroo Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add projects/
+          git diff --staged --quiet || git commit -m "chore: generate scripts and mark rendered [skip ci]"
+          git push
+
+      - name: Upload MP4 videos to GitHub Release (Phone Downloadable)
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: videos-${{ github.run_number }}
+          name: Rendered Videos #${{ github.run_number }}
+          files: release_videos/*.mp4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
