@@ -44,7 +44,9 @@ jobs:
             ~/.cache
             .explainroo
           key: explainroo-models-v1
-
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        
       - name: Download voice models if not cached
         run: node bin/explainroo.js doctor --fetch
 
@@ -96,6 +98,7 @@ jobs:
         with:
           tag_name: videos-${{ github.run_number }}
           name: Rendered Videos #${{ github.run_number }}
-          files: release_videos/*.mp4
+          files: release_videos/*.mp4 
+          fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
