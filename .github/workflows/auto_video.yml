@@ -60,7 +60,7 @@ jobs:
           PUPPETEER_ARGS: "--no-sandbox --disable-setuid-sandbox"
           CHROME_FLAGS: "--no-sandbox --disable-setuid-sandbox"
         run: |
-          mkdir -p release_videos
+          mkdir -p release_videos rendered_videos
           for dir in projects/*/; do
             [ -d "$dir" ] || continue
             slug=$(basename "$dir")
@@ -76,6 +76,7 @@ jobs:
 
             if [ -f "$dir/out/video.mp4" ]; then
               cp "$dir/out/video.mp4" "release_videos/${slug}.mp4"
+              cp "$dir/out/video.mp4" "rendered_videos/${slug}.mp4"
               touch "$dir/.rendered"
               rm -rf "$dir/out" "$dir/.cache"
             else
@@ -88,7 +89,7 @@ jobs:
         run: |
           git config user.name "Explainroo Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add projects/
+          git add projects/ rendered_videos/
           git diff --staged --quiet || git commit -m "chore: generate scripts and mark rendered [skip ci]"
           git push
 
