@@ -57,7 +57,7 @@ jobs:
       - name: Run AI Agent to draft script.md & scenes.js from topics
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python scripts/generate_project.py
+        run: python -u scripts/generate_project.py
 
       - name: Render all pending projects sequentially
         env:
