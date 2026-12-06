@@ -1,42 +1,179 @@
 export default {
-  hook(scene) {
-    scene.badge('Naval Alert', { at: 'American' });
-    scene.title('F-16 Down Near Hormuz', { at: 'Hormuz' });
-    scene.stat('FIRST ON SCENE', { label: 'Autonomous Drone Boat', at: 'robot' });
-  },
-  context(scene) {
-    scene.title('Ejection Off Oman Coast');
-    scene.card({
-      title: 'Incident Report',
-      items: [
-        { label: 'Location', value: 'Coast of Oman' },
-        { label: 'Cause', value: 'Friendly Fire Inquiry' }
-      ],
-      at: 'ejected'
+  hook(s) {
+    const { top, h } = s.safe;
+    s.box('F-16 DOWN', {
+      id: 'alert',
+      x: s.cx,
+      y: top + h * 0.28,
+      w: 620,
+      h: 120,
+      size: 56,
+      color: 'red',
+      at: -1,
+    });
+    s.icon('radio', {
+      id: 'radar',
+      x: s.cx,
+      y: top + h * 0.50,
+      size: 140,
+      color: 'accent',
+      at: 0,
+    });
+    s.box('Robot Boat First on Scene', {
+      id: 'boat_box',
+      x: s.cx,
+      y: top + h * 0.72,
+      w: 720,
+      h: 110,
+      size: 46,
+      icon: 'ship',
+      color: 'teal',
+      at: '#boat',
     });
   },
-  mechanism(scene) {
-    scene.title('Autonomous Extraction', { at: 'risking' });
-    scene.flow([
-      { title: 'Pilot Ejects', subtitle: 'Splashdown in Gulf' },
-      { title: 'Drone Boat Secures', subtitle: 'Saronic USV reaches site' },
-      { title: 'Air Force Extracts', subtitle: 'Pararescue recovery' }
-    ], { at: 'Saronic' });
-  },
-  proof_or_impact(scene) {
-    scene.title('2nd Rescue in 2026', { at: 'second' });
-    scene.grid([
-      { title: 'June 2026', value: '2 Army Aviators' },
-      { title: 'December 2026', value: '1 F-16 Pilot' }
-    ], { at: 'Corsair' });
-  },
-  takeaway(scene) {
-    scene.badge('The Future of SAR', { at: 'Autonomous' });
-    scene.title('Autonomous Boats Save Lives', { at: 'drones' });
-    scene.card({
-      title: 'Mission Proven',
-      body: 'Unmanned surface craft protect rescue teams while rapidly securing downed pilots.',
-      at: 'actively'
+
+  context(s) {
+    const { top, h } = s.safe;
+    s.title('Incident Off Oman', {
+      y: top + h * 0.18,
+      size: 58,
+      at: 0,
     });
-  }
+    s.box('Location: Coast of Oman', {
+      id: 'loc',
+      x: s.cx,
+      y: top + h * 0.42,
+      w: 720,
+      h: 130,
+      size: 44,
+      icon: 'map-pin',
+      color: 'blue',
+      at: 0.2,
+    });
+    s.box('Cause: Friendly Fire Probe', {
+      id: 'probe',
+      x: s.cx,
+      y: top + h * 0.65,
+      w: 720,
+      h: 130,
+      size: 44,
+      icon: 'alert-triangle',
+      color: 'orange',
+      at: '#investigate',
+    });
+  },
+
+  mechanism(s) {
+    const { top, h } = s.safe;
+    s.title('Rescue Sequence', {
+      y: top + h * 0.15,
+      size: 54,
+      at: 0,
+    });
+    s.box('1. Pilot Ejects at Sea', {
+      id: 'step1',
+      x: s.cx,
+      y: top + h * 0.32,
+      w: 680,
+      h: 100,
+      size: 42,
+      icon: 'plane',
+      color: 'muted',
+      at: 0.2,
+    });
+    s.box('2. Drone Boat Secures', {
+      id: 'step2',
+      x: s.cx,
+      y: top + h * 0.52,
+      w: 680,
+      h: 100,
+      size: 42,
+      icon: 'ship',
+      color: 'teal',
+      at: '#boat',
+    });
+    s.box('3. Air Force Extracts', {
+      id: 'step3',
+      x: s.cx,
+      y: top + h * 0.72,
+      w: 680,
+      h: 100,
+      size: 42,
+      icon: 'shield-check',
+      color: 'green',
+      at: '#rescue',
+    });
+    s.arrow('step1', 'step2', { at: '#boat' });
+    s.arrow('step2', 'step3', { at: '#rescue' });
+  },
+
+  proof_or_impact(s) {
+    const { top, h } = s.safe;
+    s.title('2026 Drone Rescues', {
+      y: top + h * 0.16,
+      size: 56,
+      at: 0,
+    });
+    s.box('June 2026: 2 Army Aviators', {
+      id: 'case1',
+      x: s.cx,
+      y: top + h * 0.38,
+      w: 720,
+      h: 120,
+      size: 42,
+      icon: 'shield',
+      color: 'blue',
+      at: 0.2,
+    });
+    s.box('Dec 2026: 1 F-16 Pilot', {
+      id: 'case2',
+      x: s.cx,
+      y: top + h * 0.58,
+      w: 720,
+      h: 120,
+      size: 42,
+      icon: 'plane',
+      color: 'teal',
+      at: 1.5,
+    });
+    s.box('Zero Enemy Missiles Detected', {
+      id: 'radar_box',
+      x: s.cx,
+      y: top + h * 0.78,
+      w: 720,
+      h: 110,
+      size: 40,
+      icon: 'crosshair',
+      color: 'accent',
+      at: '#radar',
+    });
+  },
+
+  takeaway(s) {
+    const { top, h } = s.safe;
+    s.icon('shield-check', {
+      id: 'shield_icon',
+      x: s.cx,
+      y: top + h * 0.35,
+      size: 150,
+      color: 'green',
+      at: 0,
+    });
+    s.box('Autonomous Rescue Is Here', {
+      id: 'verdict',
+      x: s.cx,
+      y: top + h * 0.60,
+      w: 760,
+      h: 130,
+      size: 46,
+      color: 'accent',
+      at: 0.3,
+    });
+    s.note('Saving lives in contested waters', {
+      x: s.cx,
+      y: top + h * 0.75,
+      size: 38,
+      at: '#active',
+    });
+  },
 };
