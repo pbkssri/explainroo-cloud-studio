@@ -86,11 +86,18 @@ jobs:
             fi
 
             echo "=== Rendering $slug ==="
-            if node bin/explainroo.js render "$dir" --size tiktok && [ -f "$dir/out/video.mp4" ]; then
-              cp "$dir/out/video.mp4" "release_videos/${slug}.mp4"
-              cp "$dir/out/video.mp4" "rendered_videos/${slug}.mp4"
-              touch "$dir/.rendered"
-              rm -rf "$dir/out" "$dir/.cache"
+            if node bin/explainroo.js render "$dir" --size tiktok; then
+              MP4_FILE=$(find "$dir/out" -maxdepth 1 -name "*.mp4" | head -n 1)
+              if [ -n "$MP4_FILE" ]; then
+                cp "$MP4_FILE" "release_videos/${slug}.mp4"
+                cp "$MP4_FILE" "rendered_videos/${slug}.mp4"
+                touch "$dir/.rendered"
+                rm -rf "$dir/out" "$dir/.cache"
+              else
+                echo "Render failed for $slug (no MP4 found in $dir/out)"
+                rm -rf "$dir/out" "$dir/.cache"
+                FAILED=1
+              fi
             else
               echo "Render failed for $slug"
               rm -rf "$dir/out" "$dir/.cache"
