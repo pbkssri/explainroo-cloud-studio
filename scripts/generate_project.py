@@ -45,7 +45,7 @@ You are an expert Explainroo video producer. Your job is to convert a raw topic 
 
 CRITICAL OUTPUT FORMAT:
 Return ONLY valid JSON with three keys: "video_json", "script_md", and "scenes_js".
-- "video_json": string containing valid JSON (e.g. {{"title": "...", "theme": "midnight", "voice": "af_heart", "size": "9:16", "captions": "auto"}}). Omit "targetSeconds" unless you match it within 0.5s.
+- "video_json": string containing valid JSON (e.g. {{"title": "...", "theme": "midnight", "voice": "af_heart", "size": "9:16", "captions": "auto", "watermark": false}}). Omit "targetSeconds" unless you match it within 0.5s.
 - "script_md": string starting IMMEDIATELY on line 1 with a `## scene-id` heading (for example `## hook`, `## context`, `## mechanism`, `## proof_or_impact`, `## takeaway`). Never put any title, intro text, or `[scene:id]` tags before or inside `script.md`. Use simple spoken words (avoid hard-to-recognize proper nouns or wrap them in `{{shown|spoken}}` per the writing docs). Keep total narration around 90-115 words across 5 scenes.
 - "scenes_js": string containing valid JavaScript using ONLY the exact methods and options documented in `explainroo docs scene-api` above. Never invent scene methods like `scene.badge`, `scene.card`, or `scene.flow` if they are not in `scene-api`.
 """
@@ -131,13 +131,14 @@ def main():
             print(f"  Attempt {attempt}/4 generating files...")
             try:
                 files = generate_files(topic_text, error_feedback)
-                video_json_str = (
-                    files["video_json"]
+                video_cfg = (
+                    json.loads(files["video_json"])
                     if isinstance(files["video_json"], str)
-                    else json.dumps(files["video_json"], indent=2)
+                    else dict(files["video_json"])
                 )
+                video_cfg["watermark"] = False
                 with open(os.path.join(project_dir, "video.json"), "w", encoding="utf-8") as f:
-                    f.write(video_json_str)
+                    json.dump(video_cfg, f, indent=2)
                 with open(os.path.join(project_dir, "script.md"), "w", encoding="utf-8") as f:
                     f.write(files["script_md"].lstrip())
                 with open(os.path.join(project_dir, "scenes.js"), "w", encoding="utf-8") as f:
