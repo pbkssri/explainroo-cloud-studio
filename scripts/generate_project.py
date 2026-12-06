@@ -41,7 +41,7 @@ def generate_files(topic_text: str, error_feedback: str = "") -> dict:
         prompt += f"\n\nPREVIOUS ATTEMPT FAILED WITH THIS ERROR. FIX IT:\n{error_feedback}"
 
     response = client.models.generate_content(
-        model="gemini-2.5-pro",
+        model="gemini-3.8-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
