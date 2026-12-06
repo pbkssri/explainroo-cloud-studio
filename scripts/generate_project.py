@@ -10,20 +10,44 @@ from google.genai import types
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
+
+def load_doc(args):
+    res = subprocess.run(
+        ["node", "bin/explainroo.js", *args],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return (res.stdout or "").strip()
+
+
 with open("AGENTS.md", "r", encoding="utf-8") as f:
     EXPLAINROO_RULES = f.read()
+
+SCENE_API_DOCS = load_doc(["docs", "scene-api"])
+WRITING_DOCS = load_doc(["docs", "writing"])
+TROUBLESHOOTING_DOCS = load_doc(["docs", "troubleshooting"])
 
 SYSTEM_PROMPT = f"""
 You are an expert Explainroo video producer. Your job is to convert a raw topic into three valid Explainroo files: `video.json`, `script.md`, and `scenes.js`.
 
-Follow these strict Explainroo framework rules:
+=== AGENTS.md ===
 {EXPLAINROO_RULES}
+
+=== explainroo docs scene-api ===
+{SCENE_API_DOCS}
+
+=== explainroo docs writing ===
+{WRITING_DOCS}
+
+=== explainroo docs troubleshooting ===
+{TROUBLESHOOTING_DOCS}
 
 CRITICAL OUTPUT FORMAT:
 Return ONLY valid JSON with three keys: "video_json", "script_md", and "scenes_js".
-- "video_json": string containing valid JSON (e.g. {{"title": "...", "voice": "af_heart", "fps": 30, "targetSeconds": 55}})
-- "script_md": string starting IMMEDIATELY on line 1 with a `## scene-id` heading (for example `## hook`, `## context`, `## mechanism`, `## proof_or_impact`, `## takeaway`). Do NOT put any title, intro text, or `[scene:id]` tags before or inside `script.md`. Keep total spoken narration across all scenes strictly between 90 and 105 words so it fits within `targetSeconds: 55` (Kokoro speaks ~142 words/min plus ~7s of scene transitions).
-- "scenes_js": string containing valid ES module JavaScript (`export default {{ ... }}`) whose exported keys match every `## scene-id` in `script.md`. Do NOT reference external local images unless standard shapes/text are used.
+- "video_json": string containing valid JSON (e.g. {{"title": "...", "theme": "midnight", "voice": "af_heart", "size": "9:16", "captions": "auto"}}). Omit "targetSeconds" unless you match it within 0.5s.
+- "script_md": string starting IMMEDIATELY on line 1 with a `## scene-id` heading (for example `## hook`, `## context`, `## mechanism`, `## proof_or_impact`, `## takeaway`). Never put any title, intro text, or `[scene:id]` tags before or inside `script.md`. Use simple spoken words (avoid hard-to-recognize proper nouns or wrap them in `{{shown|spoken}}` per the writing docs). Keep total narration around 90-115 words across 5 scenes.
+- "scenes_js": string containing valid JavaScript using ONLY the exact methods and options documented in `explainroo docs scene-api` above. Never invent scene methods like `scene.badge`, `scene.card`, or `scene.flow` if they are not in `scene-api`.
 """
 
 
@@ -35,28 +59,44 @@ def strip_code_fences(text: str) -> str:
     return text.strip()
 
 
+def call_gemini_with_retry(prompt: str) -> dict:
+    last_exc = None
+    for api_try in range(1, 6):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    temperature=0.3,
+                ),
+            )
+            raw = strip_code_fences(response.text or "")
+            data = json.loads(raw)
+            for key in ("video_json", "script_md", "scenes_js"):
+                if key not in data or not data[key]:
+                    raise ValueError(f"Missing or empty key in model output: {key}")
+            if isinstance(data["video_json"], str):
+                json.loads(data["video_json"])
+            return data
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc)
+            if "503" in msg or "429" in msg or "UNAVAILABLE" in msg or "RESOURCE_EXHAUSTED" in msg:
+                wait_s = min(30, 5 * api_try)
+                print(f"  [API RETRY {api_try}/5] Transient API error, waiting {wait_s}s: {msg[:200]}")
+                time.sleep(wait_s)
+                continue
+            raise
+    raise last_exc
+
+
 def generate_files(topic_text: str, error_feedback: str = "") -> dict:
     prompt = f"Create a complete 45-55 second vertical (9:16) explainer video for this topic:\n\n{topic_text}"
     if error_feedback:
-        prompt += f"\n\nPREVIOUS ATTEMPT FAILED `explainroo check` WITH THIS ERROR. FIX IT:\n{error_feedback}"
-
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            temperature=0.3,
-        ),
-    )
-    raw = strip_code_fences(response.text or "")
-    data = json.loads(raw)
-    for key in ("video_json", "script_md", "scenes_js"):
-        if key not in data or not data[key]:
-            raise ValueError(f"Missing or empty key in model output: {key}")
-    if isinstance(data["video_json"], str):
-        json.loads(data["video_json"])
-    return data
+        prompt += f"\n\nPREVIOUS ATTEMPT FAILED `explainroo check` WITH THESE ERRORS. FIX EVERY ONE OF THEM:\n{error_feedback}"
+    return call_gemini_with_retry(prompt)
 
 
 def main():
@@ -120,7 +160,7 @@ def main():
                 break
             else:
                 combined = ((res.stderr or "") + "\n" + (res.stdout or "")).strip()
-                error_feedback = combined[:1800]
+                error_feedback = combined[:2000]
                 print(f"  [RETRY] Check failed:\n{error_feedback}")
 
         if not passed:
