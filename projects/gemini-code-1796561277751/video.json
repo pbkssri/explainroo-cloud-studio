@@ -3,6 +3,5 @@
   "theme": "midnight",
   "voice": "af_heart",
   "size": "9:16",
-  "captions": "auto",
-  "defaults": "0.6"
+  "captions": "auto"
 }

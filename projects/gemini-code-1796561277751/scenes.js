@@ -1,37 +1,142 @@
 export default {
   hook(s) {
-    s.icon('plane', { id: 'jet', x: s.cx, y: s.safe.top + s.safe.h * 0.25, size: 120, color: 'accent', at: -1 });
-    s.text('F-16 DOWN', { x: s.cx, y: s.safe.top + s.safe.h * 0.40, size: 76, bold: true, color: 'red', at: -1 });
-    s.text('Strait of Hormuz', { x: s.cx, y: s.safe.top + s.safe.h * 0.49, size: 44, color: 'muted', at: 'Hormuz' });
-    s.box('Robot Boat First Responder', { id: 'boat', x: s.cx, y: s.safe.top + s.safe.h * 0.70, size: 40, icon: 'ship', color: 'teal', at: 'robot' });
+    const { top, h } = s.safe;
+    s.title('F-16 DOWN', { y: top + h * 0.22, size: 76, color: 'red', at: -1 });
+    s.subtitle('Strait of Hormuz Rescue', { y: top + h * 0.30, size: 40, at: 0.5 });
+    s.icon('radar', { x: s.cx, y: top + h * 0.50, size: 140, color: 'blue', at: 'down' });
+    s.box('Robot Boat Reached Pilot First', {
+      id: 'first_card',
+      x: s.cx,
+      y: top + h * 0.72,
+      w: 720,
+      h: 110,
+      size: 38,
+      icon: 'ship',
+      color: 'accent',
+      at: 'robot'
+    });
   },
 
   context(s) {
-    s.text('Mission Investigation', { x: s.cx, y: s.safe.top + s.safe.h * 0.18, size: 52, bold: true, at: 0 });
-    s.box('Location: Coast of Oman', { id: 'loc', x: s.cx, y: s.safe.top + s.safe.h * 0.38, w: 720, h: 140, icon: 'map-pin', color: 'blue', at: 'Oman' });
-    s.box('Cause: Friendly Fire Inquiry', { id: 'cause', x: s.cx, y: s.safe.top + s.safe.h * 0.60, w: 720, h: 140, icon: 'alert-triangle', color: 'orange', at: 'friendly' });
-    s.annotate('cause', { type: 'highlight', color: 'orange', at: 'missiles' });
+    const { top, h } = s.safe;
+    s.title('The Incident', { y: top + h * 0.18, size: 68, at: 0 });
+    s.box('Location: Coast of Oman\nHeightened Regional Alert', {
+      id: 'loc',
+      x: s.cx,
+      y: top + h * 0.40,
+      w: 740,
+      h: 150,
+      size: 36,
+      icon: 'map-pin',
+      color: 'blue',
+      at: 'pilot'
+    });
+    s.box('Cause: Friendly Fire Probe\nInvestigating System Failure', {
+      id: 'cause',
+      x: s.cx,
+      y: top + h * 0.64,
+      w: 740,
+      h: 150,
+      size: 36,
+      icon: 'shield-alert',
+      color: 'orange',
+      at: '#probe'
+    });
+    s.arrow('loc', 'cause', { label: 'inquiry', dashed: true, at: 'investigating' });
   },
 
   mechanism(s) {
-    s.text('Autonomous Rescue Operation', { x: s.cx, y: s.safe.top + s.safe.h * 0.12, size: 48, bold: true, at: 0 });
-    s.box('1. Pilot Ejection', { id: 'n1', x: s.cx, y: s.safe.top + s.safe.h * 0.28, w: 680, h: 110, icon: 'user', color: 'muted', at: 0.3 });
-    s.box('2. Drone Boat Secures', { id: 'n2', x: s.cx, y: s.safe.top + s.safe.h * 0.50, w: 680, h: 110, icon: 'ship', color: 'teal', at: 'drone' });
-    s.box('3. Air Force Extraction', { id: 'n3', x: s.cx, y: s.safe.top + s.safe.h * 0.72, w: 680, h: 110, icon: 'shield', color: 'accent', at: 'rescue' });
-    s.arrow('n1', 'n2', { label: 'navigates', at: 'navigated' });
-    s.arrow('n2', 'n3', { label: 'hands off', at: 'pickup' });
+    const { top, h } = s.safe;
+    s.title('Rescue Sequence', { y: top + h * 0.16, size: 68, at: 0 });
+    s.box('1. Pilot Ejection', {
+      id: 'step1',
+      x: s.cx,
+      y: top + h * 0.32,
+      w: 680,
+      h: 110,
+      size: 36,
+      icon: 'plane',
+      color: 'muted',
+      at: 0.2
+    });
+    s.box('2. Drone Boat Secures', {
+      id: 'step2',
+      x: s.cx,
+      y: top + h * 0.52,
+      w: 680,
+      h: 110,
+      size: 36,
+      icon: 'ship',
+      color: 'accent',
+      at: 'autonomous'
+    });
+    s.box('3. Air Force Extraction', {
+      id: 'step3',
+      x: s.cx,
+      y: top + h * 0.72,
+      w: 680,
+      h: 110,
+      size: 36,
+      icon: 'shield-check',
+      color: 'green',
+      at: 'helicopter'
+    });
+    s.arrow('step1', 'step2', { at: '#secure' });
+    s.arrow('step2', 'step3', { at: 'extracted' });
   },
 
   proof_or_impact(s) {
-    s.text('Record in Contested Waters', { x: s.cx, y: s.safe.top + s.safe.h * 0.15, size: 50, bold: true, at: 0 });
-    s.box('June 2026: 2 Aviators Rescued', { id: 'b1', x: s.cx, y: s.safe.top + s.safe.h * 0.36, w: 760, h: 130, icon: 'life-buoy', color: 'blue', at: 'second' });
-    s.box('December 2026: F-16 Pilot', { id: 'b2', x: s.cx, y: s.safe.top + s.safe.h * 0.54, w: 760, h: 130, icon: 'plane', color: 'green', at: 'vessel' });
-    s.box('No Hostile Missiles Detected', { id: 'b3', x: s.cx, y: s.safe.top + s.safe.h * 0.74, w: 760, h: 120, icon: 'shield-check', color: 'teal', at: 'detected' });
+    const { top, h } = s.safe;
+    s.title('Proven Track Record', { y: top + h * 0.18, size: 68, at: 0 });
+    s.box('June 2026\n2 Army Aviators Rescued', {
+      id: 'june',
+      x: s.cx,
+      y: top + h * 0.38,
+      w: 720,
+      h: 140,
+      size: 36,
+      icon: 'anchor',
+      color: 'blue',
+      at: 'second'
+    });
+    s.box('December 2026\n1 F-16 Fighter Pilot Rescued', {
+      id: 'dec',
+      x: s.cx,
+      y: top + h * 0.56,
+      w: 720,
+      h: 140,
+      size: 36,
+      icon: 'ship',
+      color: 'accent',
+      at: 'region'
+    });
+    s.box('Zero Enemy Missile Flashes Detected', {
+      id: 'intel',
+      x: s.cx,
+      y: top + h * 0.74,
+      w: 720,
+      h: 110,
+      size: 32,
+      icon: 'shield-alert',
+      color: 'purple',
+      at: '#intel'
+    });
   },
 
   takeaway(s) {
-    s.icon('shield-check', { id: 'shield', x: s.cx, y: s.safe.top + s.safe.h * 0.30, size: 140, color: 'teal', at: 0 });
-    s.text('Proven Autonomous Rescue', { x: s.cx, y: s.safe.top + s.safe.h * 0.48, size: 54, bold: true, color: 'ink', at: 0 });
-    s.box('Saving Lives in Contested Waters', { x: s.cx, y: s.safe.top + s.safe.h * 0.65, w: 760, h: 130, icon: 'anchor', color: 'accent', at: 'saving' });
+    const { top, h } = s.safe;
+    s.title('The New Era', { y: top + h * 0.20, size: 76, at: 0 });
+    s.icon('shield-check', { x: s.cx, y: top + h * 0.42, size: 140, color: 'accent', at: 'experiment' });
+    s.box('Autonomous Naval Rescue\nSaving Lives in Contested Waters', {
+      id: 'final_card',
+      x: s.cx,
+      y: top + h * 0.68,
+      w: 740,
+      h: 170,
+      size: 36,
+      color: 'green',
+      at: '#saving'
+    });
+    s.annotate('final_card', { type: 'box', color: 'accent', at: 'contested' });
   }
 };
