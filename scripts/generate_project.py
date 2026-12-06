@@ -21,9 +21,9 @@ Follow these strict Explainroo framework rules:
 
 CRITICAL OUTPUT FORMAT:
 Return ONLY valid JSON with three keys: "video_json", "script_md", and "scenes_js".
-- "video_json": string containing valid JSON (e.g. {{"title": "...", "voice": "af_heart", "fps": 30}})
-- "script_md": string containing the narration with [scene:id] markers matching scenes.js
-- "scenes_js": string containing valid ES module JavaScript (`export default ...`) exporting the scenes required by Explainroo. Do NOT reference external local images unless standard shapes/text are used.
+- "video_json": string containing valid JSON (e.g. {{"title": "...", "voice": "af_heart", "fps": 30, "targetSeconds": 55}})
+- "script_md": string starting IMMEDIATELY on line 1 with a `## scene-id` heading (for example `## hook`, `## context`, `## mechanism`, `## proof_or_impact`, `## takeaway`). Do NOT put any title, intro text, or `[scene:id]` tags before or inside `script.md`. Keep total spoken narration across all scenes strictly between 90 and 105 words so it fits within `targetSeconds: 55` (Kokoro speaks ~142 words/min plus ~7s of scene transitions).
+- "scenes_js": string containing valid ES module JavaScript (`export default {{ ... }}`) whose exported keys match every `## scene-id` in `script.md`. Do NOT reference external local images unless standard shapes/text are used.
 """
 
 
@@ -36,9 +36,9 @@ def strip_code_fences(text: str) -> str:
 
 
 def generate_files(topic_text: str, error_feedback: str = "") -> dict:
-    prompt = f"Create a complete 45-60 second vertical (9:16) explainer video for this topic:\n\n{topic_text}"
+    prompt = f"Create a complete 45-55 second vertical (9:16) explainer video for this topic:\n\n{topic_text}"
     if error_feedback:
-        prompt += f"\n\nPREVIOUS ATTEMPT FAILED WITH THIS ERROR. FIX IT:\n{error_feedback}"
+        prompt += f"\n\nPREVIOUS ATTEMPT FAILED `explainroo check` WITH THIS ERROR. FIX IT:\n{error_feedback}"
 
     response = client.models.generate_content(
         model="gemini-3.8-flash",
@@ -46,7 +46,7 @@ def generate_files(topic_text: str, error_feedback: str = "") -> dict:
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             response_mime_type="application/json",
-            temperature=0.4,
+            temperature=0.3,
         ),
     )
     raw = strip_code_fences(response.text or "")
@@ -99,7 +99,7 @@ def main():
                 with open(os.path.join(project_dir, "video.json"), "w", encoding="utf-8") as f:
                     f.write(video_json_str)
                 with open(os.path.join(project_dir, "script.md"), "w", encoding="utf-8") as f:
-                    f.write(files["script_md"])
+                    f.write(files["script_md"].lstrip())
                 with open(os.path.join(project_dir, "scenes.js"), "w", encoding="utf-8") as f:
                     f.write(files["scenes_js"])
             except Exception as exc:
@@ -112,15 +112,16 @@ def main():
                 ["node", "bin/explainroo.js", "check", project_dir],
                 capture_output=True,
                 text=True,
-                timeout=120,
+                timeout=300,
             )
             if res.returncode == 0:
                 print(f"  [PASS] {slug} passed explainroo check!")
                 passed = True
                 break
             else:
-                error_feedback = (res.stderr or res.stdout)[-1500:]
-                print(f"  [RETRY] Check failed: {error_feedback}")
+                combined = ((res.stderr or "") + "\n" + (res.stdout or "")).strip()
+                error_feedback = combined[:1800]
+                print(f"  [RETRY] Check failed:\n{error_feedback}")
 
         if not passed:
             print(f"  [ERROR] {slug} failed validation after 4 attempts.")
