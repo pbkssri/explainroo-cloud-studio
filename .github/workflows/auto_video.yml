@@ -2,6 +2,8 @@ name: Auto Explainroo Video Pipeline
 
 on:
   push:
+    branches:
+      - main
     paths:
       - 'topics/*.txt'
       - 'projects/**'
@@ -17,6 +19,7 @@ permissions:
 jobs:
   build-and-render:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,9 +47,10 @@ jobs:
             ~/.cache
             .explainroo
           key: explainroo-models-v1
+
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-        
+
       - name: Download voice models if not cached
         run: node bin/explainroo.js doctor --fetch
 
@@ -61,6 +65,7 @@ jobs:
           CHROME_FLAGS: "--no-sandbox --disable-setuid-sandbox"
         run: |
           mkdir -p release_videos rendered_videos
+          FAILED=0
           for dir in projects/*/; do
             [ -d "$dir" ] || continue
             slug=$(basename "$dir")
@@ -68,30 +73,43 @@ jobs:
               echo "Skipping $slug (already rendered)"
               continue
             fi
+            if [ ! -f "$dir/video.json" ] || [ ! -f "$dir/script.md" ] || [ ! -f "$dir/scenes.js" ]; then
+              echo "Skipping incomplete project folder $slug"
+              continue
+            fi
+
             echo "=== Validating $slug ==="
-            node bin/explainroo.js check "$dir"
+            if ! node bin/explainroo.js check "$dir"; then
+              echo "Check failed for $slug"
+              FAILED=1
+              continue
+            fi
 
             echo "=== Rendering $slug ==="
-            node bin/explainroo.js render "$dir" --size tiktok
-
-            if [ -f "$dir/out/video.mp4" ]; then
+            if node bin/explainroo.js render "$dir" --size tiktok && [ -f "$dir/out/video.mp4" ]; then
               cp "$dir/out/video.mp4" "release_videos/${slug}.mp4"
               cp "$dir/out/video.mp4" "rendered_videos/${slug}.mp4"
               touch "$dir/.rendered"
               rm -rf "$dir/out" "$dir/.cache"
             else
               echo "Render failed for $slug"
-              exit 1
+              rm -rf "$dir/out" "$dir/.cache"
+              FAILED=1
             fi
           done
+          exit $FAILED
 
-      - name: Commit generated scripts & state back to GitHub
+      - name: Commit generated scripts & rendered MP4s back to GitHub
+        if: always()
         run: |
           git config user.name "Explainroo Bot"
           git config user.email "bot@users.noreply.github.com"
           git add projects/ rendered_videos/
-          git diff --staged --quiet || git commit -m "chore: generate scripts and mark rendered [skip ci]"
-          git push
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: save generated scripts and rendered videos [skip ci]"
+            git pull --rebase origin main
+            git push
+          fi
 
       - name: Upload MP4 videos to GitHub Release (Phone Downloadable)
         if: always()
@@ -99,7 +117,7 @@ jobs:
         with:
           tag_name: videos-${{ github.run_number }}
           name: Rendered Videos #${{ github.run_number }}
-          files: release_videos/*.mp4 
+          files: release_videos/*.mp4
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
